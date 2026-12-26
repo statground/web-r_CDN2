@@ -109,6 +109,30 @@ class CommunityDetailRecoveryTests(unittest.TestCase):
         page.evaluate('void get_menu_header()')
         page.wait_for_function('role=>window.gv_role===role', arg=role)
 
+    def test_originals_follow_the_read_and_clear_on_denial(self):
+        links = ['https://stackoverflow.com/questions/123/example', 'https://forum.posit.co/t/topic/2']
+        for count in (1, 2):
+            article = dict(ARTICLE, source='rcommunity', category_url='rcommunity',
+                           original_links=[dict(url=u, title='Official title') for u in links[:count] + [links[0], 'javascript:alert(1)',
+                                                         'https://a@example.com/', 'https://a.b/?token=x']])
+            page, _, _, errors, unexpected = self.render(lambda r, n, h: self.fulfill(r, article), width=390)
+            page.add_style_tag(path=str(ROOT / 'styles/community_digest_read_20260511.css'))
+            box = page.locator('#div_community_read_originals')
+            box.locator('a').first.wait_for(state='attached')
+            self.assertEqual(box.locator('a').count(), count)
+            if count == 2:
+                self.assertFalse(box.locator('a').first.is_visible())
+                box.locator('summary').press('Enter')
+            self.assertTrue(box.locator('a').first.is_visible())
+            self.assertIn('Official title', box.inner_text())
+            self.assertTrue(box.evaluate('(el)=>el.scrollWidth<=el.clientWidth'))
+            self.assertEqual(box.locator('a').first.get_attribute('href'), links[0])
+            self.assertEqual(box.locator('a').first.get_attribute('rel'), 'noopener noreferrer')
+            self.assertEqual(page.locator('#div_community_read_content').inner_text(), ARTICLE['content'])
+            page.evaluate("clearCommunityDetailBody()")
+            self.assertEqual(box.locator('a').count(), 0)
+            self.assertFalse(errors or unexpected, (errors, unexpected))
+
     def test_actual_late_header_role_discards_old_body_and_paints_fresh_before_comments(self):
         for role in ('관리자', '정회원', ''):
             for width in (1440, 390):
