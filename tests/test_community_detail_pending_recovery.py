@@ -109,6 +109,22 @@ class CommunityDetailRecoveryTests(unittest.TestCase):
         page.evaluate('void get_menu_header()')
         page.wait_for_function('role=>window.gv_role===role', arg=role)
 
+    def test_related_packages_are_distinct_from_primary_sources(self):
+        original = 'https://stackoverflow.com/questions/80024445/ee-install-cant-find-python-environment'
+        article = dict(ARTICLE, source='rcommunity', category_url='rcommunity',
+                       original_links=[dict(url=original, status='unavailable')],
+                       related_packages=[dict(name=x) for x in ['rgee', 'rgee', 'reticulate', '../deny']])
+        page, _, _, errors, unexpected = self.render(lambda r, n, h: self.fulfill(r, article), width=360)
+        page.add_style_tag(path=str(ROOT / 'styles/community_digest_read_20260511.css'))
+        box = page.locator('#div_community_read_originals')
+        box.locator('.webr-ref-related').wait_for()
+        self.assertEqual(box.locator('.webr-ref-link').get_attribute('href'), original)
+        self.assertEqual(box.locator('.webr-ref-note').count(), 1)
+        self.assertEqual(box.locator('.webr-ref-related a').all_text_contents(), ['rgee', 'reticulate'])
+        self.assertEqual(box.locator('.webr-ref-related a').first.get_attribute('href'), '/r-ecosystem/packages/rgee/')
+        self.assertTrue(box.evaluate('(el)=>el.scrollWidth<=el.clientWidth'))
+        self.assertFalse(errors or unexpected, (errors, unexpected))
+
     def test_originals_follow_the_read_and_clear_on_denial(self):
         links = ['https://stackoverflow.com/questions/123/example', 'https://forum.posit.co/t/topic/2']
         for count in (1, 2):
