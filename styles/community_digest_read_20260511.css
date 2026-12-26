@@ -240,3 +240,11 @@
   unicode-bidi: isolate;
 }
 #div_community_read_content.webr-rcommunity-digest-viewer:lang(ar) blockquote { border-radius: 8px 0 0 8px; }
+
+/* The shared editor draws a physical left rule and left padding. */
+#div_community_read_content.webr-rcommunity-digest-viewer:lang(ar) :is(h2, h3, blockquote) {
+  border-inline-end: 0;
+}
+#div_community_read_content.webr-rcommunity-digest-viewer:lang(ar) :is(h2, h3, ul, ol, li) {
+  padding-inline-end: 0;
+}

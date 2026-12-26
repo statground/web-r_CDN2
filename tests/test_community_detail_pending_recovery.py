@@ -110,6 +110,16 @@ class CommunityDetailRecoveryTests(unittest.TestCase):
         self.assertEqual(body.locator('bdi[dir=ltr]').all_text_contents(), ['ee_install()', '2026‑12‑24'])
         self.assertEqual(page.locator('#div_community_read_header bdi').text_content(), 'ee_install()')
         self.assertEqual(body.evaluate('(el) => getComputedStyle(el).direction'), 'rtl')
+        page.add_style_tag(content='.webr-solid-content-viewer h2 { border-left: 4px solid blue; padding-left: .85rem; }')
+        widths = body.evaluate('''el => {
+            el.classList.add('webr-solid-content-viewer');
+            const heading = document.createElement('h2');
+            heading.textContent = 'عنوان';
+            el.append(heading);
+            const rule = getComputedStyle(heading);
+            return [rule.borderLeftWidth, rule.borderRightWidth, rule.paddingLeft];
+        }''')
+        self.assertEqual(widths, ['0px', '4px', '0px'])
         self.assertTrue(page.evaluate("""() => {
             const root = document.createElement('div');
             root.innerHTML = '<strong>pkg::plot()</strong><code>plot()</code><a href="/x">plot()</a>';
