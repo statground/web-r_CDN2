@@ -2444,12 +2444,66 @@ function finishCommunityCommentPending(target, state) {
     ReactDOM.render(React.createElement("h2", { class: "text-lg font-bold text-gray-900" }, communityT("댓글")), target);
 }
 function ReadMain() {
-  return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center py-8 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8" }, /* @__PURE__ */ React.createElement(Div_page_header, { title: header_title, subtitle: header_subtitle }), /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center w-full space-y-4" }, /* @__PURE__ */ React.createElement("div", { id: "div_article_read_buttons", class: "w-full max-w-5xl flex justify-end" }), /* @__PURE__ */ React.createElement("div", { class: "w-full max-w-5xl" }, /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_header" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_content" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-48 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_file" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_comment", "aria-busy": "true", "data-webr-comment-state": "pending" }, React.createElement(CommunityCommentPending)))));
+  return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center py-8 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8" }, /* @__PURE__ */ React.createElement(Div_page_header, { title: header_title, subtitle: header_subtitle }), /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center w-full space-y-4" }, /* @__PURE__ */ React.createElement("div", { id: "div_article_read_buttons", class: "w-full max-w-5xl flex justify-end" }), /* @__PURE__ */ React.createElement("div", { class: "w-full max-w-5xl" }, /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_header" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_content" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-48 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { id: "div_community_read_originals" }), React.createElement("div", { class: "w-full", id: "div_community_read_file" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_comment", "aria-busy": "true", "data-webr-comment-state": "pending" }, React.createElement(CommunityCommentPending)))));
 }
 function renderReadPageShell() {
   ReactDOM.render(/* @__PURE__ */ React.createElement(ReadMain, null), document.getElementById("div_main"));
 }
+// Only the accepted article response can supply these links. Keep the
+// auxiliary view separate from rich text, editor state and comments.
+function CommunityOriginals({ article }) {
+  if (!article || article.source !== "rcommunity" || article.category_url !== "rcommunity" ||
+      String(article.is_secret) !== "0" || !Array.isArray(article.original_links)) return null;
+  const links = new Map();
+  const sites = {
+    "stackoverflow.com": "Stack Overflow", "forum.posit.co": "Posit Community",
+    "stats.stackexchange.com": "Cross Validated", "www.reddit.com": "Reddit",
+    "old.reddit.com": "Reddit", "www.mail-archive.com": "The Mail Archive",
+    "bsky.app": "Bluesky", "cran.r-project.org": "CRAN"
+  };
+  for (const entry of article.original_links) {
+    const value = entry?.url;
+    if (typeof value !== "string" || !/^https?:\/\//.test(value) || /[\s\\]/.test(value)) continue;
+    let link;
+    try { link = new URL(value); } catch (_) { continue; }
+    if (link.username || link.password || link.port || link.search || link.hash ||
+        !/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(link.hostname) ||
+        (link.protocol === "http:" && !["www.mail-archive.com", "bsky.brid.gy"].includes(link.host)) ||
+        links.has(link.href)) continue;
+    const name = sites[link.hostname] || link.hostname;
+    const title = typeof entry.title === "string" ? entry.title.trim() : "";
+    links.set(link.href, { href: link.href, name, title });
+  }
+  if (!links.size) return null;
+
+  const h = React.createElement;
+  const icon = (d, kind) => h("svg", { className: "webr-ref-" + kind, width: 16, height: 16, viewBox: "0 0 24 24",
+    stroke: "currentColor", fill: "none", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round",
+    "aria-hidden": true, focusable: false }, h("path", { d }));
+  const label = h("span", { className: "webr-ref-label" },
+    icon("M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7", "chain"),
+    communityT("원문 링크"));
+  const rows = Array.from(links.values());
+  const many = rows.length > 1;
+  const names = Array.from(new Set(rows.map(item => item.name)));
+  const commonSite = many && names.length === 1 && rows.every(item => item.title);
+  const anchor = ({ href, name, title }, i) => h("a", {
+    href, target: "_blank", rel: "noopener noreferrer", className: "webr-ref-link"
+  }, many && h("span", {className: "webr-ref-number"}, String(i + 1).padStart(2, "0")),
+    !commonSite && h("bdi", { className: "webr-ref-site" }, name),
+    title && h("bdi", { className: "webr-ref-title", "data-webr-user-content": "" }, title),
+    icon("M6 18 18 6 M7 6h11v11", "arrow"));
+  const box = {className: "webr-refs", lang: communityDisplayLocale(), dir: communityDisplayLocale() === "ar" ? "rtl" : "ltr"};
+  if (!many) return h("div", box, label, anchor(rows[0], 0));
+  return h("details", box,
+    h("summary", null, label, h("span", {className: "webr-ref-count"}, links.size),
+      h("bdi", {className: "webr-ref-preview"}, names.slice(0, 2).join(" · ") + (names.length > 2 ? " …" : "")),
+      icon("m6 9 6 6 6-6", "toggle")),
+    h("ol", null, rows.map((item, i) => h("li", { key: item.href }, anchor(item, i)))));
+}
 function set_article() {
+  const originals = document.getElementById("div_community_read_originals");
+  if (originals) ReactDOM.render(React.createElement(CommunityOriginals, { article: communityState.articleData }), originals);
   ReactDOM.render(/* @__PURE__ */ React.createElement(Div_article_read_header, { data: communityState.articleData }), document.getElementById("div_community_read_header"));
   ReactDOM.render(/* @__PURE__ */ React.createElement(Div_article_read_buttons, { data: communityState.articleData }), document.getElementById("div_article_read_buttons"));
   ReactDOM.render(/* @__PURE__ */ React.createElement(Div_article_read_file, null), document.getElementById("div_community_read_file"));
@@ -2483,7 +2537,7 @@ function handoffCommunityDetailRole(state) {
 function clearCommunityDetailBody() {
   communityState.articleData = null;
   communityState.commentData = null;
-  for (const id of ["div_community_read_content", "div_community_read_file", "div_article_read_buttons", "div_community_read_comment"]) {
+  for (const id of ["div_community_read_content", "div_community_read_originals", "div_community_read_file", "div_article_read_buttons", "div_community_read_comment"]) {
     const target = document.getElementById(id);
     if (target) {
       if (id === "div_community_read_content") target.replaceChildren();
