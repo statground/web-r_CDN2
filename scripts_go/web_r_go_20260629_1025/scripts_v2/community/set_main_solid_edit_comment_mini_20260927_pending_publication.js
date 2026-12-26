@@ -2366,9 +2366,39 @@ function Div_article_read_buttons(props) {
   const adminGridClass = showBlockAuthor ? "grid grid-cols-1 sm:grid-cols-3 justify-center items-center gap-2 w-full" : "grid grid-cols-2 justify-center items-center gap-2 w-full";
   return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center w-full space-y-2" }, /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center space-y-2 w-full" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => gv_username ? location.href = init_url + "write/" : alert(communityT("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4.")), class: writeBtn }, communityT("\uC0C8 \uAE00 \uC4F0\uAE30")), /* @__PURE__ */ React.createElement("a", { href: init_url, class: listBtn }, communityT("\uBAA9\uB85D\uC73C\uB85C"))), props.data.check_reader !== "user" && /* @__PURE__ */ React.createElement("div", { class: adminGridClass }, /* @__PURE__ */ React.createElement("button", { onClick: () => location.href = init_url + "edit/" + orderID + "/", class: editBtn }, communityT("\uC218\uC815")), /* @__PURE__ */ React.createElement("button", { onClick: click_btn_delete, class: deleteBtn }, communityT("\uC0AD\uC81C")), showBlockAuthor && /* @__PURE__ */ React.createElement("button", { onClick: () => adminBlockAuthor("article", orderID, props.data.user_nickname || communityT("\uC791\uC131\uC790")), class: blockBtn }, communityT("\uC791\uC131\uC790 \uCC28\uB2E8"))));
 }
+// Preserve the exact text and selection order. In Arabic prose the neutral
+// parentheses of R calls and the separators of ISO dates can appear reversed.
+function digestTechnicalRuns(text) {
+  return text.split(/([A-Za-z_][A-Za-z0-9_.]*(?:::[A-Za-z_][A-Za-z0-9_.]*)?\(\)|[0-9]{4}[-‑][0-9]{2}[-‑][0-9]{2})/);
+}
+function digestReadTitle(data, title) {
+  if (data.category_url !== "rcommunity" || data.display_title_language !== "ar") return title;
+  return React.createElement("span", { dir: "rtl" },
+    digestTechnicalRuns(title).map((part, i) => i % 2 ? React.createElement("bdi", { dir: "ltr", key: i }, part) : part));
+}
+function isolateDigestTechnicalRuns(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const pending = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement.closest("a,bdi,code,pre,math,svg,[contenteditable]")) continue;
+    const parts = digestTechnicalRuns(node.data);
+    if (parts.length > 1) pending.push([node, parts]);
+  }
+  for (const [node, parts] of pending) {
+    const fragment = document.createDocumentFragment();
+    parts.forEach((part, i) => {
+      if (!(i % 2)) { fragment.append(part); return; }
+      const run = document.createElement("bdi");
+      run.dir = "ltr";
+      run.textContent = part;
+      fragment.append(run);
+    });
+    node.replaceWith(fragment);
+  }
+}
 function Div_article_read_header(props) {
   const title = cleanBoardTitle(props.data.title) || communityT("\uC81C\uBAA9 \uC5C6\uC74C");
-  return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-start py-4 border-t border-b border-gray-200 w-full" }, /* @__PURE__ */ React.createElement("div", { class: "flex flex-row justify-start items-end w-full" }, /* @__PURE__ */ React.createElement("span", { lang: props.data.display_title_language || "ko", class: "flex flex-row justify-start items-center text-lg font-extrabold w-full space-x-2" }, title, /* @__PURE__ */ React.createElement("div", null), /* @__PURE__ */ React.createElement(Span_btn_article_new, { toggle: props.data.is_new }), /* @__PURE__ */ React.createElement(Span_btn_article_secret, { toggle: props.data.is_secret }), /* @__PURE__ */ React.createElement(Span_btn_my_article, { toggle: props.data.check_reader }))), /* @__PURE__ */ React.createElement("div", { class: "flex flex-row justify-end items-center w-full" }, /* @__PURE__ */ React.createElement("span", { class: "flex flex-row justify-end items-center text-md font-normal w-full space-x-2" }, /* @__PURE__ */ React.createElement(Span_btn_user, { user_nickname: props.data.user_nickname, role: props.data.user_role }), /* @__PURE__ */ React.createElement(Span_btn_date, { date: props.data.created_at }), /* @__PURE__ */ React.createElement(Span_btn_article_read, { cnt_read: props.data.cnt_read }), /* @__PURE__ */ React.createElement(Span_btn_article_comment, { cnt_comment: props.data.cnt_comment }))));
+  return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-start py-4 border-t border-b border-gray-200 w-full" }, /* @__PURE__ */ React.createElement("div", { class: "flex flex-row justify-start items-end w-full" }, /* @__PURE__ */ React.createElement("span", { lang: props.data.display_title_language || "ko", class: "flex flex-row justify-start items-center text-lg font-extrabold w-full space-x-2" }, digestReadTitle(props.data, title), /* @__PURE__ */ React.createElement("div", null), /* @__PURE__ */ React.createElement(Span_btn_article_new, { toggle: props.data.is_new }), /* @__PURE__ */ React.createElement(Span_btn_article_secret, { toggle: props.data.is_secret }), /* @__PURE__ */ React.createElement(Span_btn_my_article, { toggle: props.data.check_reader }))), /* @__PURE__ */ React.createElement("div", { class: "flex flex-row justify-end items-center w-full" }, /* @__PURE__ */ React.createElement("span", { class: "flex flex-row justify-end items-center text-md font-normal w-full space-x-2" }, /* @__PURE__ */ React.createElement(Span_btn_user, { user_nickname: props.data.user_nickname, role: props.data.user_role }), /* @__PURE__ */ React.createElement(Span_btn_date, { date: props.data.created_at }), /* @__PURE__ */ React.createElement(Span_btn_article_read, { cnt_read: props.data.cnt_read }), /* @__PURE__ */ React.createElement(Span_btn_article_comment, { cnt_comment: props.data.cnt_comment }))));
 }
 function Div_article_read_file() {
   const data = communityState.articleData;
@@ -2549,6 +2579,7 @@ function set_article() {
     contentEl.lang = communityState.articleData.display_content_language || "ko";
     const categoryURL = String(communityState.articleData && communityState.articleData.category_url || "").trim().toLowerCase();
     contentEl.classList.toggle("webr-rcommunity-digest-viewer", categoryURL === "rcommunity");
+    if (categoryURL === "rcommunity" && contentEl.lang === "ar") isolateDigestTechnicalRuns(contentEl);
   }
 }
 let communityDetailRead = null;

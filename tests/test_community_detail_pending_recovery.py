@@ -98,6 +98,28 @@ class CommunityDetailRecoveryTests(unittest.TestCase):
         page.evaluate('window.__done=false;void set_main_read().then(()=>window.__done=true)')
         return page, calls, held, errors, unexpected
 
+    def test_arabic_digest_keeps_ltr_functions_and_dates(self):
+        article = dict(ARTICLE, source='rcommunity', category_url='rcommunity',
+                       display_title_language='ar', display_content_language='ar',
+                       title='مشكلة في ee_install()', content='جرّب ee_install() في 2026‑12‑24')
+        page, _, _, errors, _ = self.render(lambda route, n, held: self.fulfill(route, article), width=390)
+        page.add_style_tag(path=str(ROOT / 'styles/community_digest_read_20260511.css'))
+        body = page.locator('#div_community_read_content')
+        body.locator('bdi').first.wait_for()
+        self.assertEqual(body.text_content(), article['content'])
+        self.assertEqual(body.locator('bdi[dir=ltr]').all_text_contents(), ['ee_install()', '2026‑12‑24'])
+        self.assertEqual(page.locator('#div_community_read_header bdi').text_content(), 'ee_install()')
+        self.assertEqual(body.evaluate('(el) => getComputedStyle(el).direction'), 'rtl')
+        self.assertTrue(page.evaluate("""() => {
+            const root = document.createElement('div');
+            root.innerHTML = '<strong>pkg::plot()</strong><code>plot()</code><a href="/x">plot()</a>';
+            isolateDigestTechnicalRuns(root);
+            return root.querySelectorAll('bdi').length === 1 &&
+                root.querySelector('strong bdi').textContent === 'pkg::plot()' &&
+                digestReadTitle({category_url:'rcommunity',display_title_language:'ko'},'plot()') === 'plot()';
+        }"""))
+        self.assertFalse(errors)
+
     def test_detail_heading_follows_accepted_category_and_locale(self):
         article = dict(ARTICLE, source="rcommunity", category_url="rcommunity")
         page, calls, _, errors, _ = self.render(lambda route, n, held: self.fulfill(route, article), width=390)
