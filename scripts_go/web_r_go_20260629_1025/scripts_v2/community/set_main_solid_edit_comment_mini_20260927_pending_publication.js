@@ -2472,7 +2472,7 @@ function CommunityOriginals({ article }) {
         links.has(link.href)) continue;
     const name = sites[link.hostname] || link.hostname;
     const title = typeof entry.title === "string" ? entry.title.trim() : "";
-    links.set(link.href, { href: link.href, name, title });
+    links.set(link.href, { href: link.href, name, title, status: entry.status });
   }
   if (!links.size) return null;
 
@@ -2487,20 +2487,42 @@ function CommunityOriginals({ article }) {
   const many = rows.length > 1;
   const names = Array.from(new Set(rows.map(item => item.name)));
   const commonSite = many && names.length === 1 && rows.every(item => item.title);
-  const anchor = ({ href, name, title }, i) => h("a", {
+  const anchor = ({ href, name, title, status }, i) => h("a", {
+    title: communityT("원문 보기"),
     href, target: "_blank", rel: "noopener noreferrer", className: "webr-ref-link"
   }, many && h("span", {className: "webr-ref-number"}, String(i + 1).padStart(2, "0")),
     !commonSite && h("bdi", { className: "webr-ref-site" }, name),
     title && h("bdi", { className: "webr-ref-title", "data-webr-user-content": "" }, title),
+    status === "gone" && h("span", {className: "webr-ref-note"}, communityT("원문이 삭제되었습니다.")),
+    status === "unavailable" && h("span", {className: "webr-ref-note"}, communityT("현재 원문에 접근할 수 없습니다.")),
     icon("M6 18 18 6 M7 6h11v11", "arrow"));
   const box = {className: "webr-refs", lang: communityDisplayLocale(), dir: communityDisplayLocale() === "ar" ? "rtl" : "ltr"};
-  if (!many) return h("div", box, label, anchor(rows[0], 0));
-  return h("details", box,
-    h("summary", null, label, h("span", {className: "webr-ref-count"}, links.size),
-      h("bdi", {className: "webr-ref-preview"}, names.slice(0, 2).join(" · ") + (names.length > 2 ? " …" : "")),
-      icon("m6 9 6 6 6-6", "toggle")),
-    h("ol", null, rows.map((item, i) => h("li", { key: item.href }, anchor(item, i)))));
+  const count = links.size.toLocaleString(box.lang);
+  const sources = !many ? h("div", box, label, anchor(rows[0], 0)) :
+    h("details", box,
+      h("summary", { "aria-label": communityT("출처 {count}개", { count }) },
+        label, h("span", {className: "webr-ref-count"}, count),
+        h("bdi", {className: "webr-ref-preview"}, names.slice(0, 2).join(" · ") + (names.length > 2 ? " …" : "")),
+        h("span", {className: "webr-ref-open"}, communityT("펼치기")),
+        h("span", {className: "webr-ref-close"}, communityT("접기")),
+        icon("m6 9 6 6 6-6", "toggle")),
+      h("ol", null, rows.map((item, i) => h("li", { key: item.href }, anchor(item, i)))));
+  const related = new Map();
+  if (Array.isArray(article.related_packages)) {
+    for (const item of article.related_packages.slice(0, 12)) {
+      const name = item?.name;
+      if (typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9.]{0,99}$/.test(name)) continue;
+      const query = item.locale === box.lang && box.lang !== "ko" ? "?lang=" + encodeURIComponent(box.lang) : "";
+      related.set(name, "/r-ecosystem/packages/" + name + "/" + query);
+    }
+  }
+  if (!related.size) return sources;
+  return h(React.Fragment, null, sources,
+    h("div", {className: "webr-ref-related", dir: box.dir, lang: box.lang},
+      h("span", null, communityT("관련 패키지")),
+      ...Array.from(related, ([name, href]) => h("a", {key: name, href, dir: "ltr"}, name))));
 }
+
 function set_article() {
   const originals = document.getElementById("div_community_read_originals");
   if (originals) ReactDOM.render(React.createElement(CommunityOriginals, { article: communityState.articleData }), originals);
