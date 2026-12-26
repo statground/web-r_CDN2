@@ -98,6 +98,24 @@ class CommunityDetailRecoveryTests(unittest.TestCase):
         page.evaluate('window.__done=false;void set_main_read().then(()=>window.__done=true)')
         return page, calls, held, errors, unexpected
 
+    def test_detail_heading_follows_accepted_category_and_locale(self):
+        article = dict(ARTICLE, source="rcommunity", category_url="rcommunity")
+        page, calls, _, errors, _ = self.render(lambda route, n, held: self.fulfill(route, article), width=390)
+        heading = page.locator("#div_community_read_section")
+        heading.get_by_text("R Community", exact=True).wait_for()
+        page.evaluate("""() => {
+            window.readHeadingNode = document.querySelector('#div_community_read_section');
+            window.Div_page_header = props => React.createElement('h2', null, props.title + ' / ' + props.subtitle);
+            window.WebRI18n.language = 'es';
+            window.WebRI18n.t = label => label === '커뮤니티' ? 'Comunidad' : label;
+            window.dispatchEvent(new CustomEvent('webr:language-change', {detail: {language: 'es'}}));
+        }""")
+        page.wait_for_function("window.primaryCompleted >= 2")
+        heading.get_by_text("R Community / Comunidad", exact=True).wait_for()
+        self.assertTrue(page.evaluate("window.readHeadingNode === document.querySelector('#div_community_read_section')"))
+        self.assertEqual(sum(c["path"] == READ for c in calls), 2)
+        self.assertFalse(errors)
+
     def resolve_header(self, page, role):
         page.evaluate('''role => {
           document.body.insertAdjacentHTML('afterbegin','<div id="div_menu_sub_header"></div>');

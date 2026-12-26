@@ -2444,10 +2444,23 @@ function finishCommunityCommentPending(target, state) {
     ReactDOM.render(React.createElement("h2", { class: "text-lg font-bold text-gray-900" }, communityT("댓글")), target);
 }
 function ReadMain() {
-  return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center py-8 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8" }, /* @__PURE__ */ React.createElement(Div_page_header, { title: header_title, subtitle: header_subtitle }), /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center w-full space-y-4" }, /* @__PURE__ */ React.createElement("div", { id: "div_article_read_buttons", class: "w-full max-w-5xl flex justify-end" }), /* @__PURE__ */ React.createElement("div", { class: "w-full max-w-5xl" }, /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_header" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_content" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-48 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { id: "div_community_read_originals" }), React.createElement("div", { class: "w-full", id: "div_community_read_file" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_comment", "aria-busy": "true", "data-webr-comment-state": "pending" }, React.createElement(CommunityCommentPending)))));
+  return /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center py-8 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8" }, /* @__PURE__ */ React.createElement("div", { id: "div_community_read_section", className: "w-full" }), /* @__PURE__ */ React.createElement("div", { class: "flex flex-col justify-center items-center w-full space-y-4" }, /* @__PURE__ */ React.createElement("div", { id: "div_article_read_buttons", class: "w-full max-w-5xl flex justify-end" }), /* @__PURE__ */ React.createElement("div", { class: "w-full max-w-5xl" }, /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_header" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_content" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-48 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { id: "div_community_read_originals" }), React.createElement("div", { class: "w-full", id: "div_community_read_file" }, /* @__PURE__ */ React.createElement("div", { class: "w-full h-12 bg-gray-300 mb-4 animate-pulse" })), /* @__PURE__ */ React.createElement("div", { class: "w-full", id: "div_community_read_comment", "aria-busy": "true", "data-webr-comment-state": "pending" }, React.createElement(CommunityCommentPending)))));
+}
+// The shared detail URL starts without a board identity. Redraw just the
+// section heading after the current parent is accepted. Leave comment controls,
+// drafts and focus in their existing roots during a language change.
+function renderReadSectionHeader(article) {
+  const target = document.getElementById("div_community_read_section");
+  if (!target) return;
+  const title = getCommunityHeaderTitle(article ? url : "all");
+  const section = communityT("커뮤니티");
+  ReactDOM.render(React.createElement(Div_page_header, {
+    title, subtitle: title === section ? "" : section
+  }), target);
 }
 function renderReadPageShell() {
   ReactDOM.render(/* @__PURE__ */ React.createElement(ReadMain, null), document.getElementById("div_main"));
+  renderReadSectionHeader(null);
 }
 // Only the accepted article response can supply these links. Keep the
 // auxiliary view separate from rich text, editor state and comments.
@@ -2524,6 +2537,7 @@ function CommunityOriginals({ article }) {
 }
 
 function set_article() {
+  renderReadSectionHeader(communityState.articleData);
   const originals = document.getElementById("div_community_read_originals");
   if (originals) ReactDOM.render(React.createElement(CommunityOriginals, { article: communityState.articleData }), originals);
   ReactDOM.render(/* @__PURE__ */ React.createElement(Div_article_read_header, { data: communityState.articleData }), document.getElementById("div_community_read_header"));
