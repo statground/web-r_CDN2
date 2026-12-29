@@ -397,10 +397,15 @@ function MembershipPromptBubble() {
   );
 }
 
+const publicMenuSession = document.body.hasAttribute("data-webr-public-menu-session");
+let publicMenuAccount = {};
+let publicMenuRead = null;
+let publicMenuNeedsRefresh = true;
+
 function AccountLinks(props) {
   const data = props.data || {};
-  const name = data.name || window.gv_username || "";
-  const role = data.role || window.gv_role || "";
+  const name = data.name || (publicMenuSession ? "" : window.gv_username) || "";
+  const role = data.role || (publicMenuSession ? "" : window.gv_role) || "";
   const isLoggedIn = name !== "";
   if (!isLoggedIn) {
     return h("div", { className: "flex flex-row flex-wrap items-center gap-1" },
@@ -440,14 +445,68 @@ function AccountBar(props) {
   );
 }
 
-async function get_menu_header() {
-  const mount = document.getElementById("div_menu_sub_header");
-  if (!mount) return;
-  const data = await fetch("/ajax_get_menu_header/", { method: "POST", credentials: "same-origin" })
-    .then(function(res) { return res.json(); })
-    .catch(function() { return { role: "", name: "" }; });
+function showMenuAccount(data) {
+  if (publicMenuSession) publicMenuAccount = data;
   window.gv_role = data.role || "";
-  ReactDOM.render(h(AccountBar, { data }), mount);
+  const mount = document.getElementById("div_menu_sub_header");
+  if (mount) ReactDOM.render(h(AccountBar, { data }), mount);
+}
+
+async function readMenuAccount(signal) {
+  try {
+    const response = await fetch("/ajax_get_menu_header/", {
+      method: "POST", credentials: "same-origin", cache: "no-store", signal
+    });
+    if (response.ok) return await response.json() || {};
+  } catch (_) {}
+  return {};
+}
+
+async function get_menu_header() {
+  if (!document.getElementById("div_menu_sub_header")) return;
+  if (!publicMenuSession) {
+    showMenuAccount(await readMenuAccount());
+    return;
+  }
+  if (document.hidden || publicMenuRead) return;
+  publicMenuNeedsRefresh = false;
+  const read = new AbortController();
+  publicMenuRead = read;
+  const timeout = setTimeout(() => read.abort(), 4000);
+  try {
+    const data = await readMenuAccount(read.signal);
+    if (publicMenuRead === read && !read.signal.aborted) showMenuAccount(data);
+  } finally {
+    clearTimeout(timeout);
+    if (publicMenuRead === read) publicMenuRead = null;
+  }
+}
+
+if (publicMenuSession) {
+  function retirePublicMenuAccount() {
+    const previous = publicMenuRead;
+    publicMenuRead = null;
+    publicMenuNeedsRefresh = true;
+    if (previous) previous.abort();
+    if (publicMenuAccount.name || publicMenuAccount.role || publicMenuAccount.team_menu || publicMenuAccount.teamMenu) {
+      showMenuAccount({});
+    }
+  }
+
+  function refreshPublicMenuAfterPaint() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (publicMenuNeedsRefresh && !document.hidden) void get_menu_header();
+    }));
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) retirePublicMenuAccount();
+    else refreshPublicMenuAfterPaint();
+  });
+  window.addEventListener("pagehide", retirePublicMenuAccount);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) refreshPublicMenuAfterPaint();
+  });
 }
 
 function renderMenuShell() {
@@ -791,7 +850,8 @@ function Div_menu() {
           })
         ),
         h("div", { id: "div_menu_sub_header", className: "flex min-w-0 justify-start md:min-w-[280px] md:flex-1 md:justify-end" },
-          h(AccountBar, { data: { name: window.gv_username || "", role: window.gv_role || "" } })
+          h(AccountBar, { data: publicMenuSession ? publicMenuAccount :
+            { name: window.gv_username || "", role: window.gv_role || "" } })
         )
       ),
       h("div", { id: "div_menu_mobile", className: "hidden" },
