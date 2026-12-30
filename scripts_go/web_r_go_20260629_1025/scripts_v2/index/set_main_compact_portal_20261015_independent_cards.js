@@ -47,6 +47,7 @@
   var summaryQuickRecoveryDeadline = 0;
   var pendingLaneTimer = 0;
   var summaryRecoverySuspended = false;
+  var summaryRecoveryNeedsRestore = document.hidden === true || document.visibilityState === "hidden";
   var noticeRetryInFlight = false;
   var noticeRequest = null;
   var latestStatistics = null;
@@ -710,6 +711,11 @@
     return candidates;
   }
 
+  function sectionConfirmedUnavailable(payload, key) {
+    return sectionUnavailable(payload, key) && !!payload.section_states &&
+      payload.section_states[key] === "closed";
+  }
+
   function renderMedia(payload) {
     refs.mediaBody.replaceChildren();
     refs.mediaBody.setAttribute("aria-busy", "false");
@@ -1085,28 +1091,33 @@
     loadSummary();
   }
 
-  document.addEventListener("visibilitychange", function updateSummaryRecoveryVisibility() {
-    if (summaryRecoveryVisible()) {
-      updateActivityTimes();
-      scheduleActivityTimes();
-      Object.values(cardStates).forEach(function revalidateCard(state) { state.wanted = true; });
-      scheduleSummaryRecovery(0);
-    } else {
-      cancelActivityTimeTimer();
-      cancelSummaryRecoveryWork();
-    }
-  });
-  window.addEventListener("pagehide", function suspendSummaryRecovery() {
-    summaryRecoverySuspended = true;
+  function pauseSummaryRecovery() {
+    if (summaryRecoveryNeedsRestore) return;
+    summaryRecoveryNeedsRestore = true;
     cancelActivityTimeTimer();
     cancelSummaryRecoveryWork();
-  });
-  window.addEventListener("pageshow", function resumeSummaryRecovery() {
-    summaryRecoverySuspended = false;
+  }
+
+  function restoreSummaryRecovery() {
+    if (!summaryRecoveryNeedsRestore || !summaryRecoveryVisible()) return;
+    summaryRecoveryNeedsRestore = false;
     Object.values(cardStates).forEach(function revalidateCard(state) { state.wanted = true; });
     updateActivityTimes();
     scheduleActivityTimes();
     scheduleSummaryRecovery(0);
+  }
+
+  document.addEventListener("visibilitychange", function updateSummaryRecoveryVisibility() {
+    if (document.hidden === true || document.visibilityState === "hidden") pauseSummaryRecovery();
+    else restoreSummaryRecovery();
+  });
+  window.addEventListener("pagehide", function suspendSummaryRecovery() {
+    summaryRecoverySuspended = true;
+    pauseSummaryRecovery();
+  });
+  window.addEventListener("pageshow", function resumeSummaryRecovery() {
+    summaryRecoverySuspended = false;
+    restoreSummaryRecovery();
   });
 
   window.addEventListener("webr:language-change", function relocalizeNumbersAndTimes() {
